@@ -1148,3 +1148,13 @@ final class TextUtilTests: XCTestCase {
         XCTAssertEqual(TextUtil.formatDuration(3600), "1h 0m 0s")
     }
 }
+
+// MARK: - Moonshine Integration Tests
+
+final class MoonshineIntegrationTests: XCTestCase {
+    func testModelConfiguration() {
+        XCTAssertEqual(MoonshineModelManager.components.count, 8)
+        XCTAssertEqual(MoonshineModelManager.modelArch, .mediumStreaming)
+        XCTAssertTrue(MoonshineModelManager.modelPath.path.contains("moonshine-models"))
+    }
+}
