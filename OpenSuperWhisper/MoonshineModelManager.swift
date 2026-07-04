@@ -2,32 +2,16 @@ import Foundation
 import MoonshineVoice
 
 enum MoonshineModelManager {
-    static let mediumStreamingID = "medium-streaming-en"
-    static let mediumStreaming = ModelSpec(
-        id: mediumStreamingID,
-        name: "Moonshine Medium Streaming",
-        description: "Best accuracy (245M params, beats Whisper Large v3)",
-        downloadURL: "https://download.moonshine.ai/model/medium-streaming-en/quantized",
-        modelArch: .mediumStreaming,
-        components: [
-            "adapter.ort", "cross_kv.ort", "decoder_kv.ort", "encoder.ort",
-            "frontend.ort", "streaming_config.json", "tokenizer.bin",
-            "decoder_kv_with_attention.ort"
-        ]
-    )
+    static let name = "Moonshine Medium Streaming"
+    static let description = "English, 245M parameters (medium streaming)"
+    static let modelArch: ModelArch = .mediumStreaming
 
-    struct ModelSpec {
-        let id: String
-        let name: String
-        let description: String
-        let downloadURL: String
-        let modelArch: ModelArch
-        let components: [String]
-
-        var cachePath: String {
-            downloadURL.replacingOccurrences(of: "https://", with: "")
-        }
-    }
+    private static let downloadBaseURL = URL(string: "https://download.moonshine.ai/model/medium-streaming-en/quantized")!
+    static let components = [
+        "adapter.ort", "cross_kv.ort", "decoder_kv.ort", "encoder.ort",
+        "frontend.ort", "streaming_config.json", "tokenizer.bin",
+        "decoder_kv_with_attention.ort"
+    ]
 
     static var modelsDirectory: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
@@ -35,40 +19,38 @@ enum MoonshineModelManager {
             .appendingPathComponent("moonshine-models")
     }
 
-    static func modelPath(for model: ModelSpec) -> URL {
-        modelsDirectory.appendingPathComponent(model.cachePath)
+    static var modelPath: URL {
+        modelsDirectory.appendingPathComponent(
+            downloadBaseURL.absoluteString.replacingOccurrences(of: "https://", with: ""),
+            isDirectory: true
+        )
     }
 
-    static func isDownloaded(_ model: ModelSpec = mediumStreaming) -> Bool {
-        let root = modelPath(for: model)
-        return model.components.allSatisfy {
-            FileManager.default.fileExists(atPath: root.appendingPathComponent($0).path)
+    static func isDownloaded() -> Bool {
+        components.allSatisfy {
+            FileManager.default.fileExists(atPath: modelPath.appendingPathComponent($0).path)
         }
     }
 
-    static func download(
-        _ model: ModelSpec = mediumStreaming,
-        progress: @escaping (Double) -> Void
-    ) async throws -> URL {
-        let root = modelPath(for: model)
-        if isDownloaded(model) {
+    static func download(progress: @escaping (Double) -> Void) async throws -> URL {
+        if isDownloaded() {
             await MainActor.run { progress(1.0) }
-            return root
+            return modelPath
         }
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: modelPath, withIntermediateDirectories: true)
 
-        for (index, component) in model.components.enumerated() {
+        for (index, component) in components.enumerated() {
             try Task.checkCancellation()
-            let destination = root.appendingPathComponent(component)
+            let destination = modelPath.appendingPathComponent(component)
             if !FileManager.default.fileExists(atPath: destination.path) {
-                let url = URL(string: "\(model.downloadURL)/\(component)")!
+                let url = downloadBaseURL.appendingPathComponent(component)
                 let (location, _) = try await URLSession.shared.download(from: url)
                 try FileManager.default.moveItem(at: location, to: destination)
             }
             await MainActor.run {
-                progress(Double(index + 1) / Double(model.components.count))
+                progress(Double(index + 1) / Double(components.count))
             }
         }
-        return root
+        return modelPath
     }
 }

@@ -445,9 +445,8 @@ class SettingsViewModel: ObservableObject {
     @MainActor
     func downloadMoonshineModel() async throws {
         guard !isDownloading else { return }
-        let model = MoonshineModelManager.mediumStreaming
         isDownloading = true
-        downloadingModelName = model.name
+        downloadingModelName = MoonshineModelManager.name
         downloadProgress = 0.0
         downloadTask = Task {
             defer {
@@ -462,7 +461,6 @@ class SettingsViewModel: ObservableObject {
                 Task { @MainActor in self?.downloadProgress = progress }
             }
             await MainActor.run {
-                moonshineModelDownloaded = true
                 TranscriptionService.shared.reloadEngine()
             }
         }
@@ -1294,16 +1292,15 @@ struct MoonshineModelSettingsView: View {
     @ObservedObject var viewModel: SettingsViewModel
     @State private var showError = false
     @State private var errorMessage = ""
-    private let model = MoonshineModelManager.mediumStreaming
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Moonshine Model").font(.headline)
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(model.name).font(.subheadline).fontWeight(.medium)
-                    Text(model.description).font(.caption).foregroundColor(.secondary)
-                    if viewModel.isDownloading, viewModel.downloadingModelName == model.name {
+                    Text(MoonshineModelManager.name).font(.subheadline).fontWeight(.medium)
+                    Text(MoonshineModelManager.description).font(.caption).foregroundColor(.secondary)
+                    if viewModel.isDownloading, viewModel.downloadingModelName == MoonshineModelManager.name {
                         ProgressView(value: viewModel.downloadProgress)
                             .progressViewStyle(LinearProgressViewStyle())
                             .frame(height: 6)
@@ -1331,6 +1328,11 @@ struct MoonshineModelSettingsView: View {
             .padding(12)
             .background(Color(.controlBackgroundColor).opacity(0.5))
             .cornerRadius(8)
+
+            if viewModel.isDownloading, viewModel.downloadingModelName == MoonshineModelManager.name {
+                Button("Cancel") { viewModel.cancelDownload() }
+                    .buttonStyle(.bordered)
+            }
 
             HStack {
                 Text("Models Directory:").font(.subheadline)

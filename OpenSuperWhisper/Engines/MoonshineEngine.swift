@@ -1,5 +1,4 @@
 import Foundation
-import AVFoundation
 import MoonshineVoice
 
 class MoonshineEngine: TranscriptionEngine {
@@ -9,15 +8,15 @@ class MoonshineEngine: TranscriptionEngine {
 
     private var transcriber: Transcriber?
     private var isCancelled = false
+    private let audioConverter = WhisperEngine()
 
     func initialize() async throws {
         guard MoonshineModelManager.isDownloaded() else {
             throw TranscriptionError.contextInitializationFailed
         }
-        let model = MoonshineModelManager.mediumStreaming
         transcriber = try Transcriber(
-            modelPath: MoonshineModelManager.modelPath(for: model).path,
-            modelArch: model.modelArch
+            modelPath: MoonshineModelManager.modelPath.path,
+            modelArch: MoonshineModelManager.modelArch
         )
     }
 
@@ -26,16 +25,14 @@ class MoonshineEngine: TranscriptionEngine {
         isCancelled = false
         onProgressUpdate?(0.05)
 
-        guard let samples = try await WhisperEngine().convertAudioToPCM(fileURL: url), !samples.isEmpty else {
+        guard let samples = try await audioConverter.convertAudioToPCM(fileURL: url), !samples.isEmpty else {
             throw TranscriptionError.audioConversionFailed
         }
-        onProgressUpdate?(0.15)
         try Task.checkCancellation()
 
         let transcript = try transcriber.transcribeWithoutStreaming(audioData: samples, sampleRate: 16000)
         guard !isCancelled else { throw CancellationError() }
 
-        onProgressUpdate?(0.95)
         var text = transcript.lines.map(\.text).joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
         if settings.shouldApplyAsianAutocorrect, !text.isEmpty {
             text = AutocorrectWrapper.format(text)
