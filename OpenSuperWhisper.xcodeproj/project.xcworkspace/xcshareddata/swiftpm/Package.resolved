@@ -1,5 +1,5 @@
 {
-  "originHash" : "3b52b70f493c6c228eeb95f6561d91dd41131a6d3eba456cfebe020d41814380",
+  "originHash" : "aa2b246604e687b941838668215a0746522cc4bddcd49491ad82cd05a1f29a0f",
   "pins" : [
     {
       "identity" : "fluidaudio",
@@ -26,6 +26,15 @@
       "state" : {
         "revision" : "045cf174010beb335fa1d2567d18c057b8787165",
         "version" : "2.3.0"
+      }
+    },
+    {
+      "identity" : "moonshine-swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/moonshine-ai/moonshine-swift",
+      "state" : {
+        "revision" : "5e2df68804cbcb4001984eeca200f3205ddaab3d",
+        "version" : "0.0.65"
       }
     },
     {

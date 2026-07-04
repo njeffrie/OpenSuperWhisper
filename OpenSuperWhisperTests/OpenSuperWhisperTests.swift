@@ -1148,3 +1148,26 @@ final class TextUtilTests: XCTestCase {
         XCTAssertEqual(TextUtil.formatDuration(3600), "1h 0m 0s")
     }
 }
+
+// MARK: - Moonshine Integration Tests
+
+final class MoonshineIntegrationTests: XCTestCase {
+    func testMediumStreamingModelSpec() {
+        let model = MoonshineModelManager.mediumStreaming
+        XCTAssertEqual(model.id, MoonshineModelManager.mediumStreamingID)
+        XCTAssertEqual(model.components.count, 8)
+        XCTAssertTrue(MoonshineModelManager.modelPath(for: model).path.contains("moonshine-models"))
+    }
+
+    func testIsDownloaded_whenMissing_returnsFalse() {
+        let missing = MoonshineModelManager.ModelSpec(
+            id: "missing-model",
+            name: "Missing",
+            description: "",
+            downloadURL: "https://download.moonshine.ai/model/missing/quantized",
+            modelArch: .mediumStreaming,
+            components: ["encoder.ort"]
+        )
+        XCTAssertFalse(MoonshineModelManager.isDownloaded(missing))
+    }
+}

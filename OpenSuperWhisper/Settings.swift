@@ -45,6 +45,7 @@ class SettingsViewModel: ObservableObject {
     
     @Published var downloadableModels: [SettingsDownloadableModel] = []
     @Published var downloadableFluidAudioModels: [SettingsFluidAudioModel] = []
+    @Published var moonshineModelDownloaded = MoonshineModelManager.isDownloaded()
     @Published var isDownloading: Bool = false
     @Published var downloadProgress: Double = 0.0
     @Published var downloadingModelName: String?
@@ -440,6 +441,33 @@ class SettingsViewModel: ObservableObject {
             try await downloadFluidAudioModel(model)
         }
     }
+
+    @MainActor
+    func downloadMoonshineModel() async throws {
+        guard !isDownloading else { return }
+        let model = MoonshineModelManager.mediumStreaming
+        isDownloading = true
+        downloadingModelName = model.name
+        downloadProgress = 0.0
+        downloadTask = Task {
+            defer {
+                Task { @MainActor in
+                    self.isDownloading = false
+                    self.downloadingModelName = nil
+                    self.downloadProgress = 0.0
+                    self.moonshineModelDownloaded = MoonshineModelManager.isDownloaded()
+                }
+            }
+            try await MoonshineModelManager.download { [weak self] progress in
+                Task { @MainActor in self?.downloadProgress = progress }
+            }
+            await MainActor.run {
+                moonshineModelDownloaded = true
+                TranscriptionService.shared.reloadEngine()
+            }
+        }
+        try await downloadTask?.value
+    }
 }
 
 struct SettingsDownloadableModel: Identifiable {
@@ -636,6 +664,7 @@ struct SettingsView: View {
                     
                     Picker("Engine", selection: $viewModel.selectedEngine) {
                         Text("Parakeet").tag("fluidaudio")
+                        Text("Moonshine").tag("moonshine")
                         Text("Whisper").tag("whisper")
                     }
                     .pickerStyle(.segmented)
@@ -712,6 +741,8 @@ struct SettingsView: View {
                             }
                             .padding(.top, 8)
                         }
+                    } else if viewModel.selectedEngine == "moonshine" {
+                        MoonshineModelSettingsView(viewModel: viewModel)
                     } else {
                         VStack(alignment: .leading, spacing: 16) {
                             Text("Parakeet Model")
@@ -1257,6 +1288,68 @@ struct SettingsFluidAudioModels {
             description: "English-only, higher recall"
         )
     ]
+}
+
+struct MoonshineModelSettingsView: View {
+    @ObservedObject var viewModel: SettingsViewModel
+    @State private var showError = false
+    @State private var errorMessage = ""
+    private let model = MoonshineModelManager.mediumStreaming
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Moonshine Model").font(.headline)
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(model.name).font(.subheadline).fontWeight(.medium)
+                    Text(model.description).font(.caption).foregroundColor(.secondary)
+                    if viewModel.isDownloading, viewModel.downloadingModelName == model.name {
+                        ProgressView(value: viewModel.downloadProgress)
+                            .progressViewStyle(LinearProgressViewStyle())
+                            .frame(height: 6)
+                            .padding(.top, 4)
+                    }
+                }
+                Spacer()
+                if viewModel.moonshineModelDownloaded {
+                    Image(systemName: "checkmark.circle.fill").foregroundColor(.green)
+                } else {
+                    Button("Download") {
+                        Task {
+                            do { try await viewModel.downloadMoonshineModel() }
+                            catch is CancellationError { }
+                            catch {
+                                errorMessage = error.localizedDescription
+                                showError = true
+                            }
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(viewModel.isDownloading)
+                }
+            }
+            .padding(12)
+            .background(Color(.controlBackgroundColor).opacity(0.5))
+            .cornerRadius(8)
+
+            HStack {
+                Text("Models Directory:").font(.subheadline)
+                Button { NSWorkspace.shared.open(MoonshineModelManager.modelsDirectory) } label: {
+                    Label("Open Folder", systemImage: "folder").font(.subheadline)
+                }
+                .buttonStyle(.borderless)
+            }
+            Text(MoonshineModelManager.modelsDirectory.path)
+                .font(.caption).foregroundColor(.secondary).textSelection(.enabled)
+                .padding(8)
+                .background(Color(.textBackgroundColor).opacity(0.5))
+                .cornerRadius(6)
+        }
+        .onAppear { viewModel.moonshineModelDownloaded = MoonshineModelManager.isDownloaded() }
+        .alert("Download Error", isPresented: $showError) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(errorMessage) }
+    }
 }
 
 enum OnboardingModelType {
